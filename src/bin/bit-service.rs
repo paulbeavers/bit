@@ -81,6 +81,16 @@ fn platform() -> Result<Platform> {
 }
 
 fn install(config_path: &Path) -> Result<()> {
+    // No config yet: start from the example (its job is paused until edited;
+    // the running service picks up edits automatically).
+    if !config_path.exists() {
+        config::init(config_path, false)?;
+        println!(
+            "bit-service: created an example config at {}\n\
+             bit-service: its sample job is paused; edit the file to add your backups",
+            config_path.display()
+        );
+    }
     // Refuse to install with a broken config: the service would only log errors.
     let cfg = config::load(config_path)?;
     let config_path = config_path.canonicalize()?;

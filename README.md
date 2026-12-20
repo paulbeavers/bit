@@ -62,7 +62,8 @@ bit config check          # validate it and show each job
 bit run                   # run every enabled job now (or: bit run documents)
 bit status                # last and next backup for each job
 
-bit-service install       # start the background service (and at every login)
+bit-service install       # start the background service (and at every login);
+                          # creates the example config first if there is none
 bit-service status        # is it running? + job table
 bit-service logs          # recent log lines
 bit-service uninstall     # stop and remove it
@@ -96,7 +97,7 @@ How the service behaves:
 - A job is due `every` after its newest snapshot, so restarting the service
   or the computer doesn't trigger extra backups. A job that has never run is
   due right away.
-- The config is reloaded automatically when the file changes. If an edit
+- The config is reloaded within about 5 seconds of the file changing. If an edit
   breaks the file, the error is logged and the previous config stays in use.
 - **Unplugged drives:** a job is skipped while the *parent* of its `dest`
   folder doesn't exist (e.g. `/Volumes/Backup` while the drive is out). That

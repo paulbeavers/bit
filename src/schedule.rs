@@ -11,6 +11,9 @@ use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, SystemTime};
 
+/// How often the service checks the config file for edits while idle.
+const CONFIG_POLL_SECS: i64 = 5;
+
 /// Seconds since the epoch of the job's newest snapshot, if any.
 pub fn last_backup(job: &Job) -> Option<i64> {
     let name = store::latest(&job.dest_path()).ok()??;
@@ -121,7 +124,8 @@ pub fn print_status(cfg: &Config) {
 
 /// The scheduler loop run by `bit-service run`. Never returns.
 ///
-/// - Reloads the config whenever the file changes (a bad edit keeps the old one).
+/// - Reloads the config within a few seconds of the file changing (a bad edit
+///   keeps the old one).
 /// - A job is due `every` after its newest snapshot, so restarts don't cause
 ///   extra backups.
 /// - Unavailable destinations are checked once a minute and logged once.
@@ -212,11 +216,22 @@ pub fn service_loop(config_path: &Path) -> ! {
         }
 
         // After running something, loop straight away to recompute due times.
-        // Otherwise sleep until the next job is due, waking at least once a
-        // minute to notice config edits, drives appearing and clock changes.
+        // Otherwise sleep until the next job is due (at most a minute, to
+        // notice drives appearing and clock changes), checking the config
+        // file every few seconds so edits take effect quickly.
         if !ran {
-            let secs = (wake - Local::now().timestamp()).clamp(1, 60);
-            std::thread::sleep(Duration::from_secs(secs as u64));
+            let until = wake.min(Local::now().timestamp() + 60);
+            loop {
+                let left = until - Local::now().timestamp();
+                if left <= 0 {
+                    break;
+                }
+                std::thread::sleep(Duration::from_secs(left.min(CONFIG_POLL_SECS) as u64));
+                let m = fs::metadata(config_path).and_then(|m| m.modified()).ok();
+                if seen_mtime != Some(m) {
+                    break;
+                }
+            }
         }
     }
 }
