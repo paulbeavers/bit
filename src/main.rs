@@ -26,7 +26,9 @@ struct Cli {
 enum Cmd {
     /// Create a new timestamped snapshot of SOURCE inside DEST
     Backup {
+        /// Folder to back up
         source: PathBuf,
+        /// Backup destination folder (created if missing); snapshots are made inside it
         dest: PathBuf,
         /// Skip files matching PATTERN (* and ? wildcards; trailing / = directories
         /// only; a pattern containing / matches the path relative to SOURCE).
@@ -42,9 +44,13 @@ enum Cmd {
     },
     /// List snapshots with their size and the new data each one added
     #[command(alias = "ls")]
-    List { dest: PathBuf },
+    List {
+        /// Backup destination folder (holds the timestamped snapshots)
+        dest: PathBuf,
+    },
     /// Copy a file or folder out of a snapshot
     Restore {
+        /// Backup destination folder (holds the timestamped snapshots)
         dest: PathBuf,
         /// Snapshot name (e.g. 2026-12-19-213000) or "latest"
         snapshot: String,
@@ -58,6 +64,7 @@ enum Cmd {
     },
     /// Show files added (+), modified (M) and deleted (-) between two snapshots
     Diff {
+        /// Backup destination folder (holds the timestamped snapshots)
         dest: PathBuf,
         /// Older snapshot (default: second newest)
         older: Option<String>,
@@ -67,12 +74,19 @@ enum Cmd {
     /// Thin old snapshots: keep all from the last 24h, one per day for 30 days,
     /// one per week after that. The newest snapshot is never removed.
     Prune {
+        /// Backup destination folder (holds the timestamped snapshots)
         dest: PathBuf,
+        /// List the snapshots that would be removed without deleting anything
         #[arg(short = 'n', long)]
         dry_run: bool,
     },
     /// Delete one snapshot
-    Delete { dest: PathBuf, snapshot: String },
+    Delete {
+        /// Backup destination folder (holds the timestamped snapshots)
+        dest: PathBuf,
+        /// Snapshot name (e.g. 2026-12-19-213000) or "latest"
+        snapshot: String,
+    },
 }
 
 fn main() -> ExitCode {
