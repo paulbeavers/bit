@@ -35,28 +35,23 @@ pub fn select(names: &[String], now: i64) -> Vec<String> {
     remove
 }
 
-pub fn run(dest: &Path, dry_run: bool) -> Result<()> {
+/// Thin `dest`. Returns (removed, total) snapshot counts.
+pub fn run(dest: &Path, dry_run: bool) -> Result<(usize, usize)> {
     let _lock = Lock::acquire(dest)?;
     let snaps = store::snapshots(dest)?;
     let remove = select(&snaps, chrono::Local::now().timestamp());
     for name in &remove {
         if dry_run {
-            println!("would remove {name}");
+            crate::out!("would remove {name}");
         } else {
-            println!("removing {name}");
+            crate::out!("removing {name}");
             store::remove_tree(&dest.join(name))?;
         }
     }
     if !dry_run {
         store::update_latest(dest)?;
     }
-    println!(
-        "bit: {} {} of {} snapshot(s)",
-        if dry_run { "would prune" } else { "pruned" },
-        remove.len(),
-        snaps.len()
-    );
-    Ok(())
+    Ok((remove.len(), snaps.len()))
 }
 
 pub fn delete(dest: &Path, snapshot: &str) -> Result<()> {
@@ -64,7 +59,7 @@ pub fn delete(dest: &Path, snapshot: &str) -> Result<()> {
     let name = store::resolve(dest, snapshot)?;
     store::remove_tree(&dest.join(&name))?;
     store::update_latest(dest)?;
-    println!("bit: deleted {name}");
+    crate::out!("bit: deleted {name}");
     Ok(())
 }
 

@@ -11,6 +11,8 @@ anyhow = "1"
 chrono = "0.4"
 clap = { version = "4", features = ["derive"] }
 libc = "0.2"
+serde = { version = "1.0.230", features = ["derive"] }
+toml = "1.2.3"
 
 [profile.release]
 lto = true

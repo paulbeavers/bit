@@ -17,8 +17,8 @@ files are copied. Any snapshot can be deleted without affecting the others.
 ## Build
 
 ```sh
-cargo build --release        # binary at target/release/bit
-cargo install --path .       # or install to ~/.cargo/bin
+cargo install --path .       # installs bit and bit-service to ~/.cargo/bin
+cargo build --release        # or build only: target/release/{bit,bit-service}
 ```
 
 ## Usage
@@ -51,5 +51,67 @@ the same destination at once.
 The destination filesystem must support hard links (APFS, HFS+, ext4, btrfs,
 xfs, …). exFAT/FAT drives do not.
 
-Schedule it with cron or launchd, e.g. hourly:
-`0 * * * * /usr/local/bin/bit backup ~/Documents /Volumes/Backup/docs && /usr/local/bin/bit prune /Volumes/Backup/docs`
+## Scheduled backups: config file + bit-service
+
+List your backup jobs in a config file, then let `bit-service` run them on
+their intervals in the background.
+
+```sh
+bit config init           # writes ~/.config/bit/config.toml (an example to edit)
+bit config check          # validate it and show each job
+bit run                   # run every enabled job now (or: bit run documents)
+bit status                # last and next backup for each job
+
+bit-service install       # start the background service (and at every login)
+bit-service status        # is it running? + job table
+bit-service logs          # recent log lines
+bit-service uninstall     # stop and remove it
+bit-service run           # run the scheduler in the foreground instead
+```
+
+All commands take `-c/--config FILE` to use a different config file.
+
+### Config file
+
+```toml
+[[job]]
+name = "documents"                    # unique; used by `bit run <name>` and in logs
+source = "~/Documents"                # ~ is expanded
+dest = "/Volumes/Backup/bit/documents"
+every = "1h"                          # 30s, 15m, 1h, 1d, 1w, 1h30m ... (default 1h)
+exclude = [".DS_Store", "node_modules/", "*.tmp"]   # optional
+prune = true                          # thin old snapshots after each backup (default)
+enabled = true                        # false pauses the job (default true)
+
+[[job]]
+name = "projects"
+source = "~/gitwork"
+dest = "/Volumes/Backup/bit/projects"
+every = "30m"
+exclude = ["target/", "node_modules/"]
+```
+
+How the service behaves:
+
+- A job is due `every` after its newest snapshot, so restarting the service
+  or the computer doesn't trigger extra backups. A job that has never run is
+  due right away.
+- The config is reloaded automatically when the file changes. If an edit
+  breaks the file, the error is logged and the previous config stays in use.
+- **Unplugged drives:** a job is skipped while the *parent* of its `dest`
+  folder doesn't exist (e.g. `/Volumes/Backup` while the drive is out). That
+  is logged once, and the backup runs as soon as the drive appears. This also
+  keeps backups from going to the internal disk by mistake.
+- A failed job is retried after `every` or 5 minutes, whichever is sooner.
+- Jobs run one at a time, at low CPU and I/O priority.
+
+### Platform notes
+
+- **macOS:** installs a launchd agent (`~/Library/LaunchAgents/local.bit.service.plist`)
+  with its log at `~/Library/Logs/bit-service.log`. macOS privacy protection stops
+  background programs from reading Documents, Desktop, Downloads and similar
+  folders. If the log shows "Operation not permitted", add `~/.cargo/bin/bit-service`
+  under System Settings → Privacy & Security → Full Disk Access.
+- **Linux:** installs a systemd user service (`~/.config/systemd/user/bit-service.service`);
+  logs go to the journal (`bit-service logs`, or `journalctl --user -u bit-service`).
+  To keep backing up while logged out: `loginctl enable-linger $USER`.

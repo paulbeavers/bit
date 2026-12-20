@@ -55,15 +55,15 @@ pub fn run(source: &Path, dest: &Path, opts: &Options) -> Result<Stats> {
 
     let work = dest.join(IN_PROGRESS);
     if work.symlink_metadata().is_ok() && !opts.dry_run {
-        println!("bit: removing leftovers of an interrupted backup");
+        crate::out!("bit: removing leftovers of an interrupted backup");
         store::remove_tree(&work)?;
     }
 
     match &prev {
-        Some(p) => println!("bit: previous snapshot {p}; unchanged files will be hard-linked"),
-        None => println!("bit: first snapshot; copying everything"),
+        Some(p) => crate::out!("bit: previous snapshot {p}; unchanged files will be hard-linked"),
+        None => crate::out!("bit: first snapshot; copying everything"),
     }
-    println!("bit: backing up {} -> {}", source.display(), final_path.display());
+    crate::out!("bit: backing up {} -> {}", source.display(), final_path.display());
 
     let started = Instant::now();
     let mut b = Backup {
@@ -87,7 +87,7 @@ pub fn run(source: &Path, dest: &Path, opts: &Options) -> Result<Stats> {
     }
 
     let s = &b.stats;
-    println!(
+    crate::out!(
         "bit: {}{} files ({} copied, {}; {} hard-linked), {} dirs, {} symlinks in {:.1}s",
         if opts.dry_run { "dry run: " } else { "" },
         s.files,
@@ -99,10 +99,10 @@ pub fn run(source: &Path, dest: &Path, opts: &Options) -> Result<Stats> {
         started.elapsed().as_secs_f64()
     );
     if s.skipped > 0 {
-        println!("bit: skipped {} special file(s) (sockets, devices, fifos)", s.skipped);
+        crate::out!("bit: skipped {} special file(s) (sockets, devices, fifos)", s.skipped);
     }
     if !opts.dry_run {
-        println!("bit: done: {}", final_path.display());
+        crate::out!("bit: done: {}", final_path.display());
     }
     Ok(b.stats)
 }
@@ -116,7 +116,7 @@ struct Backup<'a> {
 
 impl Backup<'_> {
     fn warn(&mut self, path: &Path, err: impl std::fmt::Display) {
-        eprintln!("bit: warning: {}: {err}", path.display());
+        crate::err!("bit: warning: {}: {err}", path.display());
         self.stats.errors += 1;
     }
 
@@ -174,7 +174,7 @@ impl Backup<'_> {
             } else {
                 self.stats.skipped += 1;
                 if self.opts.verbose {
-                    println!("  skipping special file {}", rel.display());
+                    crate::out!("  skipping special file {}", rel.display());
                 }
             }
         }
@@ -214,7 +214,7 @@ impl Backup<'_> {
         }
 
         if self.opts.verbose {
-            println!("+ {}", rel.display());
+            crate::out!("+ {}", rel.display());
         }
         if !self.opts.dry_run {
             if let Err(e) = fs::copy(src, dst) {
