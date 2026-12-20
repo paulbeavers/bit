@@ -106,6 +106,24 @@ How the service behaves:
 - A failed job is retried after `every` or 5 minutes, whichever is sooner.
 - Jobs run one at a time, at low CPU and I/O priority.
 
+### File locations
+
+| What | macOS | Linux |
+|---|---|---|
+| Config file | `~/.config/bit/config.toml` | `~/.config/bit/config.toml` |
+| Service definition | `~/Library/LaunchAgents/local.bit.service.plist` (launchd agent) | `~/.config/systemd/user/bit-service.service` (systemd user unit) |
+| Service log | `~/Library/Logs/bit-service.log` | systemd journal (`journalctl --user -u bit-service`) |
+| Binaries (`cargo install`) | `~/.cargo/bin/bit`, `~/.cargo/bin/bit-service` | `~/.cargo/bin/bit`, `~/.cargo/bin/bit-service` |
+
+- If `XDG_CONFIG_HOME` is set, the config file is `$XDG_CONFIG_HOME/bit/config.toml`
+  (and on Linux the unit goes in `$XDG_CONFIG_HOME/systemd/user/`).
+- `bit config path` prints the config location in use. Any command accepts
+  `-c/--config FILE` for a different file. `bit-service install -c FILE` saves that
+  path into the service.
+- `bit-service install` creates the example config if none exists.
+- `bit-service logs` shows the log on either platform.
+- Add `~/.cargo/bin` to your `PATH` to run `bit` and `bit-service` by name.
+
 ### Platform notes
 
 - **macOS:** installs a launchd agent (`~/Library/LaunchAgents/local.bit.service.plist`)
