@@ -162,3 +162,7 @@ How the service behaves:
 - **Linux:** installs a systemd user service (`~/.config/systemd/user/bit-service.service`);
   logs go to the journal (`bit-service logs`, or `journalctl --user -u bit-service`).
   To keep backing up while logged out: `loginctl enable-linger $USER`.
+
+## License
+
+[MIT](LICENSE)

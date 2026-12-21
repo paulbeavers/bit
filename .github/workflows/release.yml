@@ -76,8 +76,8 @@ jobs:
             file "dist/pkg/$b"
             "dist/pkg/$b" --version
           done
-          cp README.md dist/pkg/
-          tar -czf "dist/bit-$NAME.tar.gz" -C dist/pkg bit bit-service README.md
+          cp README.md LICENSE dist/pkg/
+          tar -czf "dist/bit-$NAME.tar.gz" -C dist/pkg bit bit-service README.md LICENSE
 
       - uses: actions/upload-artifact@v7
         with:
