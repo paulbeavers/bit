@@ -1,0 +1,109 @@
+# Builds bit and bit-service for macOS and Linux.
+#
+# - Pushing a version tag (v0.1.0) builds, tests and publishes a GitHub Release.
+# - Running it by hand (Actions tab) only builds and tests; nothing is published.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - name: macos-universal
+            runner: macos-latest
+            targets: aarch64-apple-darwin x86_64-apple-darwin
+          # musl builds are static, so they run on any distribution.
+          - name: linux-x86_64
+            runner: ubuntu-latest
+            targets: x86_64-unknown-linux-musl
+          - name: linux-arm64
+            runner: ubuntu-24.04-arm
+            targets: aarch64-unknown-linux-musl
+    env:
+      NAME: ${{ matrix.name }}
+      TARGETS: ${{ matrix.targets }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches Cargo.toml
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match Cargo.toml version $version"
+            exit 1
+          fi
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add $TARGETS
+
+      - name: Test
+        run: cargo test --locked --target "${TARGETS%% *}"
+
+      - name: Build
+        run: for t in $TARGETS; do cargo build --release --locked --target "$t"; done
+
+      - name: Package
+        run: |
+          mkdir -p dist/pkg
+          for b in bit bit-service; do
+            if [ "$RUNNER_OS" = macOS ]; then
+              lipo -create -output "dist/pkg/$b" \
+                "target/aarch64-apple-darwin/release/$b" \
+                "target/x86_64-apple-darwin/release/$b"
+              # The linker only signs the arm64 half; ad-hoc sign the whole file.
+              codesign --force --sign - "dist/pkg/$b"
+              codesign --verify --strict "dist/pkg/$b"
+            else
+              cp "target/$TARGETS/release/$b" "dist/pkg/$b"
+            fi
+            file "dist/pkg/$b"
+            "dist/pkg/$b" --version
+          done
+          cp README.md dist/pkg/
+          tar -czf "dist/bit-$NAME.tar.gz" -C dist/pkg bit bit-service README.md
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bit-${{ matrix.name }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum *.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes --title "bit $GITHUB_REF_NAME" \
+            *.tar.gz SHA256SUMS

@@ -14,12 +14,39 @@ files are copied. Any snapshot can be deleted without affecting the others.
   Latest -> 2026-12-19-223000
 ```
 
-## Build
+## Install
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/paulbeavers/bit/main/install.sh | sh
+```
+
+This installs prebuilt `bit` and `bit-service` programs for macOS (Apple silicon
+and Intel) or Linux (x86_64 and arm64, any distribution) into `~/.local/bin`,
+after verifying the download's checksum. No sudo or Rust needed. Run it again to
+upgrade; if the background service is running from there, it is restarted.
+
+```sh
+# a specific version, or another folder
+curl -fsSL https://raw.githubusercontent.com/paulbeavers/bit/main/install.sh | sh -s -- --version v0.1.0 --dir ~/bin
+
+# remove the service and programs (keeps your config and backups)
+curl -fsSL https://raw.githubusercontent.com/paulbeavers/bit/main/install.sh | sh -s -- --uninstall
+```
+
+### Build from source
+
+Needs Rust 1.99 or later.
 
 ```sh
 cargo install --path .       # installs bit and bit-service to ~/.cargo/bin
 cargo build --release        # or build only: target/release/{bit,bit-service}
 ```
+
+### Making a release
+
+Set `version` in `Cargo.toml`, commit, then push a matching tag
+(`git tag v0.1.0 && git push origin v0.1.0`). GitHub Actions tests, builds and
+publishes the release.
 
 ## Usage
 
@@ -113,7 +140,8 @@ How the service behaves:
 | Config file | `~/.config/bit/config.toml` | `~/.config/bit/config.toml` |
 | Service definition | `~/Library/LaunchAgents/local.bit.service.plist` (launchd agent) | `~/.config/systemd/user/bit-service.service` (systemd user unit) |
 | Service log | `~/Library/Logs/bit-service.log` | systemd journal (`journalctl --user -u bit-service`) |
-| Binaries (`cargo install`) | `~/.cargo/bin/bit`, `~/.cargo/bin/bit-service` | `~/.cargo/bin/bit`, `~/.cargo/bin/bit-service` |
+| Programs (`install.sh`) | `~/.local/bin/bit`, `~/.local/bin/bit-service` | `~/.local/bin/bit`, `~/.local/bin/bit-service` |
+| Programs (`cargo install`) | `~/.cargo/bin/bit`, `~/.cargo/bin/bit-service` | `~/.cargo/bin/bit`, `~/.cargo/bin/bit-service` |
 
 - If `XDG_CONFIG_HOME` is set, the config file is `$XDG_CONFIG_HOME/bit/config.toml`
   (and on Linux the unit goes in `$XDG_CONFIG_HOME/systemd/user/`).
@@ -122,14 +150,14 @@ How the service behaves:
   path into the service.
 - `bit-service install` creates the example config if none exists.
 - `bit-service logs` shows the log on either platform.
-- Add `~/.cargo/bin` to your `PATH` to run `bit` and `bit-service` by name.
+- Add the programs' folder to your `PATH` to run `bit` and `bit-service` by name.
 
 ### Platform notes
 
 - **macOS:** installs a launchd agent (`~/Library/LaunchAgents/local.bit.service.plist`)
   with its log at `~/Library/Logs/bit-service.log`. macOS privacy protection stops
   background programs from reading Documents, Desktop, Downloads and similar
-  folders. If the log shows "Operation not permitted", add `~/.cargo/bin/bit-service`
+  folders. If the log shows "Operation not permitted", add your `bit-service` program
   under System Settings → Privacy & Security → Full Disk Access.
 - **Linux:** installs a systemd user service (`~/.config/systemd/user/bit-service.service`);
   logs go to the journal (`bit-service logs`, or `journalctl --user -u bit-service`).
